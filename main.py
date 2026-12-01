@@ -16,18 +16,22 @@ def main() -> int:
         text = f.read()
     if not text.endswith("\n"):
         text += "\n"
+    if not text.strip():
+        raise SystemExit("placard.txt is empty; refusing to write an empty entry")
 
     out = os.environ.get("ENTRY_OUTPUT")
     if not out:
         out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
         out = os.path.join(out_dir, "entry.txt")
-    os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
-    with open(out, "w", encoding="utf-8", newline="\n") as f:
+    out_dir = os.path.dirname(os.path.abspath(out))
+    os.makedirs(out_dir, exist_ok=True)
+    # Write atomically: a temp file in the same directory, then rename, so a
+    # failed run never leaves a half-written entry.txt behind.
+    tmp = os.path.join(out_dir, ".entry.txt.tmp")
+    with open(tmp, "w", encoding="utf-8", newline="\n") as f:
         f.write(text)
-    try:
-        os.chmod(out, 0o644)
-    except OSError:
-        pass
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, out)
     return 0
 
 
